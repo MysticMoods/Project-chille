@@ -1,0 +1,81 @@
+{
+  "test_samples": 3099,
+  "macro_f1": 0.9875,
+  "binary_pr_auc": 0.9997,
+  "binary_roc_auc": 0.9995,
+  "fp32_vs_int8_max_diff": 0.2509,
+  "fp32_vs_int8_mean_diff": 0.00275,
+  "int8_cpu_p50_ms": 20.3,
+  "int8_cpu_p95_ms": 22.35,
+  "per_class": {
+    "benign_content": {
+      "precision": 0.9877085162423178,
+      "recall": 0.984251968503937,
+      "f1-score": 0.985977212971078,
+      "support": 1143.0
+    },
+    "credential_phishing": {
+      "precision": 0.966794380587484,
+      "recall": 0.9793014230271668,
+      "f1-score": 0.9730077120822622,
+      "support": 773.0
+    },
+    "malware_apk_lure": {
+      "precision": 0.9974619289340102,
+      "recall": 0.9974619289340102,
+      "f1-score": 0.9974619289340102,
+      "support": 394.0
+    },
+    "financial_or_support_scam": {
+      "precision": 0.9974457215836526,
+      "recall": 0.9898605830164765,
+      "f1-score": 0.9936386768447837,
+      "support": 789.0
+    },
+    "accuracy": 0.9861245563084866,
+    "macro avg": {
+      "precision": 0.9873526368368661,
+      "recall": 0.9877189758703977,
+      "f1-score": 0.9875213827080335,
+      "support": 3099.0
+    },
+    "weighted avg": {
+      "precision": 0.9862108953173916,
+      "recall": 0.9861245563084866,
+      "f1-score": 0.9861528983207697,
+      "support": 3099.0
+    }
+  },
+  "slices": [
+    {
+      "name": "benign_github_apk_release",
+      "pred": "benign_content",
+      "threat_prob": 0.0334,
+      "ok": true
+    },
+    {
+      "name": "benign_google_login",
+      "pred": "benign_content",
+      "threat_prob": 0.011,
+      "ok": true
+    },
+    {
+      "name": "passwordless_kyc_phish",
+      "pred": "credential_phishing",
+      "threat_prob": 0.9955,
+      "ok": true
+    },
+    {
+      "name": "apk_security_update_lure",
+      "pred": "malware_apk_lure",
+      "threat_prob": 0.999,
+      "ok": true
+    },
+    {
+      "name": "upi_cashback_scam",
+      "pred": "financial_or_support_scam",
+      "threat_prob": 0.997,
+      "ok": true
+    }
+  ]
+}

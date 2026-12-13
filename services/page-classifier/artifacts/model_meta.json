@@ -1,0 +1,38 @@
+{
+  "model_name": "HybridPageClassifier",
+  "backbone": "sentence-transformers/all-MiniLM-L6-v2",
+  "version": "1.0.0",
+  "classes": [
+    "benign_content",
+    "credential_phishing",
+    "malware_apk_lure",
+    "financial_or_support_scam"
+  ],
+  "max_seq_len": 192,
+  "num_dom_features": 18,
+  "dom_feature_names": [
+    "has_password_input",
+    "has_otp_or_pin_input",
+    "has_payment_or_upi_input",
+    "external_form_action",
+    "form_count_norm",
+    "input_count_norm",
+    "hidden_iframe_norm",
+    "redirect_depth_norm",
+    "has_apk_or_exe_lure",
+    "has_urgency_lure",
+    "has_financial_scam_lure",
+    "has_credential_lure",
+    "brand_domain_mismatch",
+    "is_https",
+    "has_ip_host",
+    "is_high_risk_tld",
+    "text_len_norm",
+    "has_copyright_notice"
+  ],
+  "param_count": 22792008,
+  "temperature": 0.7670080065727234,
+  "best_val_macro_f1": 0.9891,
+  "fp32_onnx_mb": 86.55,
+  "int8_onnx_mb": 56.07
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic Benign Test APK: Simulates High-Risk Banking Trojan / Dropper Manifest -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.chille.synthetic.bankingtrojan"
+    android:versionCode="1"
+    android:versionName="1.0.0-synthetic">
+
+    <!-- High Severity: SMS OTP Interception Cluster -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
+    <!-- Critical Severity: Screen Scraping & Keystroke Logging -->
+    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
+
+    <!-- High Severity: Phishing Overlay Injection -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- High Severity: Secondary Malware Dropper Capability -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:label="Synthetic Threat Asset"
+        android:hasCode="false">
+        <service
+            android:name=".SyntheticAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY __init__.py analyze.py models.py ./
+COPY parsers/ ./parsers/
+COPY scoring/ ./scoring/
+COPY tests/ ./tests/
+
+# Verify tests pass during build
+RUN python3 -m unittest discover -s tests
+
+EXPOSE 8002
+
+ENTRYPOINT ["python3", "analyze.py"]

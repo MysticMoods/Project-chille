@@ -1,0 +1,27 @@
+{
+  "name": "@chille/mock-attacker-server",
+  "version": "1.0.0",
+  "description": "Safe Synthetic Adversary & Mock Attacker Server for Project Chille (Squad 4)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/smoke.test.js",
+    "build:artifacts": "bash artifacts/build-artifacts.sh",
+    "build:certs": "bash certs/generate-certs.sh",
+    "build": "npm run build:certs && npm run build:artifacts"
+  },
+  "keywords": [
+    "project-chille",
+    "test-harness",
+    "mock-attacker",
+    "adversary-emulation",
+    "security-testing"
+  ],
+  "author": "Project Chille Squad 4 (Adversary Simulation & QA)",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  }
+}

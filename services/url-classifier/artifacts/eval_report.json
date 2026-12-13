@@ -1,0 +1,100 @@
+{
+  "test_samples": 14716,
+  "macro_f1": 0.8712,
+  "binary_pr_auc": 0.9819,
+  "binary_roc_auc": 0.9672,
+  "fpr_at_95_recall": 0.2145,
+  "threshold_at_95_recall": 0.332,
+  "onnx_parity_max_diff": 7.152557373046875e-07,
+  "cpu_latency_p50_ms": 0.469,
+  "cpu_latency_p95_ms": 0.521,
+  "per_class": {
+    "benign": {
+      "precision": 0.832341806381828,
+      "recall": 0.8764236902050114,
+      "f1-score": 0.8538141470180305,
+      "support": 5268.0
+    },
+    "phishing_credential": {
+      "precision": 0.8372391065543757,
+      "recall": 0.854766355140187,
+      "f1-score": 0.8459119496855346,
+      "support": 5350.0
+    },
+    "malware_delivery": {
+      "precision": 0.9382940108892922,
+      "recall": 0.8197674418604651,
+      "f1-score": 0.8750352609308886,
+      "support": 1892.0
+    },
+    "suspicious_redirect": {
+      "precision": 0.943524829600779,
+      "recall": 0.8785131459655485,
+      "f1-score": 0.9098591549295775,
+      "support": 2206.0
+    },
+    "accuracy": 0.8615792334873607,
+    "macro avg": {
+      "precision": 0.8878499383565688,
+      "recall": 0.857367658292803,
+      "f1-score": 0.8711551281410078,
+      "support": 14716.0
+    },
+    "weighted avg": {
+      "precision": 0.8644111102736639,
+      "recall": 0.8615792334873607,
+      "f1-score": 0.8620710700437948,
+      "support": 14716.0
+    }
+  },
+  "slices": [
+    {
+      "name": "benign_oauth",
+      "pred": "phishing_credential",
+      "threat_prob": 0.6272,
+      "ok": false
+    },
+    {
+      "name": "benign_apk_github",
+      "pred": "benign",
+      "threat_prob": 0.4948,
+      "ok": true
+    },
+    {
+      "name": "benign_deep_docs",
+      "pred": "benign",
+      "threat_prob": 0.0206,
+      "ok": true
+    },
+    {
+      "name": "benign_wiki_article",
+      "pred": "benign",
+      "threat_prob": 0.0085,
+      "ok": true
+    },
+    {
+      "name": "homograph_paypal",
+      "pred": "phishing_credential",
+      "threat_prob": 0.997,
+      "ok": true
+    },
+    {
+      "name": "brand_spoof_kyc",
+      "pred": "phishing_credential",
+      "threat_prob": 0.9985,
+      "ok": true
+    },
+    {
+      "name": "raw_ip_apk",
+      "pred": "malware_delivery",
+      "threat_prob": 0.9982,
+      "ok": true
+    },
+    {
+      "name": "open_redirect",
+      "pred": "suspicious_redirect",
+      "threat_prob": 0.9905,
+      "ok": true
+    }
+  ]
+}

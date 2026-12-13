@@ -1,0 +1,29 @@
+# Local environments and generated files
+.cache/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.gradle/
+**/build/
+**/dist/
+
+# Machine-local configuration and logs
+android/local.properties
+logs/*.log
+*.key
+*.keystore
+*.jks
+*.idsig
+**/.env
+
+# Downloaded and generated training datasets
+CSV dataset/
+services/url-classifier/data/
+services/page-classifier/data/
+
+# Training checkpoints; runtime ONNX models remain versioned
+services/url-classifier/artifacts/*.pt
+services/page-classifier/artifacts/*.pt
