@@ -13,6 +13,9 @@ from parsers.apk import build_synthetic_apk
 from analyze import analyze_payload
 
 
+ANALYZE_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "analyze.py")
+
+
 class TestCLIAndTopLevel(unittest.TestCase):
 
     def test_analyze_payload_apk(self):
@@ -59,7 +62,7 @@ class TestCLIAndTopLevel(unittest.TestCase):
         try:
             cmd = [
                 sys.executable,
-                "/mnt/Projects/Project-chille/services/threat-analyzer/analyze.py",
+                ANALYZE_SCRIPT,
                 tf_path,
                 "--delivery", "explicit",
                 "--json",
@@ -94,7 +97,7 @@ class TestCLIAndTopLevel(unittest.TestCase):
         try:
             cmd = [
                 sys.executable,
-                "/mnt/Projects/Project-chille/services/threat-analyzer/analyze.py",
+                ANALYZE_SCRIPT,
                 tf_path,
                 "--delivery", "drive_by",
                 "--fail-on-threat",

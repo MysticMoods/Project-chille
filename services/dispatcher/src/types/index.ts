@@ -35,6 +35,14 @@ export interface DetonationVerdict {
     botwall_detected?: boolean;
     crashed_renderer?: boolean;
   };
+  ai_page_intent?: {
+    model_version: string;
+    predicted_class: string;
+    threat_probability: number;
+    risk_score: number;
+    probabilities?: Record<string, number>;
+    inference_ms?: number;
+  } | null;
 }
 
 export interface InspectionRequest {

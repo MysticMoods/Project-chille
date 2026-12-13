@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   threat-analyzer:
     build:
@@ -13,8 +11,8 @@ services:
 
   sandbox-worker:
     build:
-      context: ./services/sandbox-worker
-      dockerfile: ../../docker/Dockerfile.worker
+      context: ./services
+      dockerfile: ../docker/Dockerfile.worker
     image: project-chille/sandbox-worker:latest
     container_name: chille-sandbox-worker
     restart: unless-stopped
@@ -22,18 +20,15 @@ services:
       - "8001:8001"
     environment:
       - PORT=8001
-      - ANALYZER_PATH=/app/analyze.py
+      - THREAT_ANALYZER_PATH=/app/analyzer/analyze.py
+      - CHILLE_PAGE_MODEL_PATH=/app/models/page_intent_int8.onnx
+      - CHILLE_PAGE_VOCAB_PATH=/app/models/vocab.txt
       - MAX_CONCURRENT_DETONATIONS=4
-    volumes:
-      - ./services/threat-analyzer/analyze.py:/app/analyze.py:ro
-      - ./services/threat-analyzer/models.py:/app/models.py:ro
-      - ./services/threat-analyzer/parsers:/app/parsers:ro
-      - ./services/threat-analyzer/scoring:/app/scoring:ro
 
   dispatcher:
     build:
-      context: ./services/dispatcher
-      dockerfile: ../../docker/Dockerfile.dispatcher
+      context: ./services
+      dockerfile: ../docker/Dockerfile.dispatcher
     image: project-chille/dispatcher:latest
     container_name: chille-dispatcher
     restart: unless-stopped
@@ -41,7 +36,8 @@ services:
       - "8000:8000"
     environment:
       - PORT=8000
-      - WORKER_URLS=http://sandbox-worker:8001
+      - INITIAL_WORKERS=http://sandbox-worker:8001#b8:27:eb:12:34:56#worker-sbc-01
+      - CHILLE_URL_MODEL_PATH=/app/models/url_triage.onnx
     depends_on:
       - sandbox-worker
       - threat-analyzer

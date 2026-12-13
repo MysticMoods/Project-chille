@@ -1,5 +1,7 @@
 package com.project.chille.network
 
+import com.google.gson.JsonElement
+
 enum class ThreatVerdict {
     SAFE,
     SUSPICIOUS,
@@ -48,12 +50,12 @@ data class DetonationVerdict(
 )
 
 data class ThreatDetails(
-    val redirect_chain: List<String>?,
-    val downloads: List<DownloadItem>?,
-    val intent_hijacks: List<IntentHijack>?,
-    val auth_tripwire_detected: Boolean?,
-    val botwall_detected: Boolean?,
-    val crashed_renderer: Boolean?
+    val redirect_chain: JsonElement? = null,
+    val downloads: List<DownloadItem>? = null,
+    val intent_hijacks: List<IntentHijack>? = null,
+    val auth_tripwire_detected: Boolean? = null,
+    val botwall_detected: Boolean? = null,
+    val crashed_renderer: Boolean? = null
 )
 
 data class DownloadItem(

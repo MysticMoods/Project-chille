@@ -133,6 +133,7 @@ export class WorkerPool {
           botwall_detected: (verdictData.anti_analysis_shields && verdictData.anti_analysis_shields.length > 0),
           crashed_renderer: verdictData.crash_triage?.classification?.includes('CRITICAL'),
         },
+        ai_page_intent: verdictData.ai_page_intent ?? null,
       };
 
       return verdict;

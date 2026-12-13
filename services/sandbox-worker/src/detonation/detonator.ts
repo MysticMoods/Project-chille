@@ -170,7 +170,13 @@ export class Detonator {
       const navTimeoutMs = Math.min(request.options?.timeout_ms || CONFIG.defaultTimeoutMs, 6000);
       logger.detonate(this.jobId, `Navigating to ${targetUrl}...`);
       try {
-        await this.navigateWithCrashGuard(page, cdp, targetUrl, navTimeoutMs);
+        await this.withCrashGuard(
+          page,
+          cdp,
+          page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: navTimeoutMs }),
+          navTimeoutMs + 500,
+          'navigation'
+        );
       } catch (navErr: unknown) {
         const errStr = String(navErr);
         logger.warn(`Navigation finished with condition: ${errStr}`);
@@ -185,144 +191,167 @@ export class Detonator {
         await new Promise(r => setTimeout(r, phase1Wait));
       }
 
-      // Check if Node A crashed during hydration
-      if (crashTriage.hasNodeACrashed()) {
-        logger.warn(`[NODE-A CRASH] Node A crashed during hydration. Executing Node-B re-test...`);
-        await this.executeNodeBRetest(targetUrl, request, crashTriage);
-      } else {
-        // Inspect DOM for anti-analysis shields, phishing indicators, and Stage 2 AI snapshot
-        let domSnapshot: PageDomSnapshot | null = null;
+      // Check if Node A crashed during hydration; skip DOM exploration & download settle if already dead
+      if (!crashTriage.hasNodeACrashed()) {
+        let explorationCancelled = false;
         try {
-          const domAnalysis = await page.evaluate(() => {
-            const hasPassword = Boolean(document.querySelector('input[type="password"]'));
-            const hasOtp = Boolean(document.querySelector('input[name*="otp" i], input[id*="otp" i]'));
-            const hasTurnstile = Boolean(
-              document.querySelector('.cf-turnstile, [data-sitekey], .cf-browser-verification')
-            );
-            const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
-              .slice(0, 8)
-              .map((el) => (el.textContent || '').trim())
-              .filter(Boolean);
-            const ctaTexts = Array.from(document.querySelectorAll('button, a'))
-              .slice(0, 12)
-              .map((el) => (el.textContent || '').trim())
-              .filter((t) => t.length >= 2 && t.length <= 80);
-            const formActions = Array.from(document.querySelectorAll('form'))
-              .slice(0, 8)
-              .map((f) => f.getAttribute('action') || '');
-            const inputs = Array.from(document.querySelectorAll('input, select, textarea')).slice(0, 16);
-            const inputTypes = inputs.map(
-              (el) => (el.getAttribute('type') || el.tagName.toLowerCase() || 'text').toLowerCase()
-            );
-            const inputNames = inputs.map((el) =>
-              ['name', 'id', 'placeholder', 'aria-label']
-                .map((attr) => el.getAttribute(attr) || '')
-                .join(' ')
-                .trim()
-            );
-            const hiddenIframeCount = Array.from(document.querySelectorAll('iframe')).filter((ifr) => {
-              const st = (ifr.getAttribute('style') || '').toLowerCase();
-              const w = ifr.getAttribute('width') || '';
-              const h = ifr.getAttribute('height') || '';
-              return st.includes('display:none') || st.includes('visibility:hidden') || w === '0' || h === '0';
-            }).length;
-            const visibleText = (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+          await this.withCrashGuard(
+            page,
+            cdp,
+            (async () => {
+              // Inspect DOM for anti-analysis shields, phishing indicators, and Stage 2 AI snapshot
+              let domSnapshot: PageDomSnapshot | null = null;
+              try {
+                const domAnalysis = await page!.evaluate(() => {
+                  const hasPassword = Boolean(document.querySelector('input[type="password"]'));
+                  const hasOtp = Boolean(document.querySelector('input[name*="otp" i], input[id*="otp" i]'));
+                  const hasTurnstile = Boolean(
+                    document.querySelector('.cf-turnstile, [data-sitekey], .cf-browser-verification')
+                  );
+                  const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
+                    .slice(0, 8)
+                    .map((el) => (el.textContent || '').trim())
+                    .filter(Boolean);
+                  const ctaTexts = Array.from(document.querySelectorAll('button, a'))
+                    .slice(0, 12)
+                    .map((el) => (el.textContent || '').trim())
+                    .filter((t) => t.length >= 2 && t.length <= 80);
+                  const formActions = Array.from(document.querySelectorAll('form'))
+                    .slice(0, 8)
+                    .map((f) => f.getAttribute('action') || '');
+                  const inputs = Array.from(document.querySelectorAll('input, select, textarea')).slice(0, 16);
+                  const inputTypes = inputs.map(
+                    (el) => (el.getAttribute('type') || el.tagName.toLowerCase() || 'text').toLowerCase()
+                  );
+                  const inputNames = inputs.map((el) =>
+                    ['name', 'id', 'placeholder', 'aria-label']
+                      .map((attr) => el.getAttribute(attr) || '')
+                      .join(' ')
+                      .trim()
+                  );
+                  const hiddenIframeCount = Array.from(document.querySelectorAll('iframe')).filter((ifr) => {
+                    const st = (ifr.getAttribute('style') || '').toLowerCase();
+                    const w = ifr.getAttribute('width') || '';
+                    const h = ifr.getAttribute('height') || '';
+                    return st.includes('display:none') || st.includes('visibility:hidden') || w === '0' || h === '0';
+                  }).length;
+                  const visibleText = (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
 
-            return {
-              hasPassword,
-              hasOtp,
-              hasTurnstile,
-              title: document.title,
-              headings,
-              ctaTexts,
-              formActions,
-              inputTypes,
-              inputNames,
-              hiddenIframeCount,
-              visibleText,
-              currentUrl: window.location.href,
-            };
-          });
+                  return {
+                    hasPassword,
+                    hasOtp,
+                    hasTurnstile,
+                    title: document.title,
+                    headings,
+                    ctaTexts,
+                    formActions,
+                    inputTypes,
+                    inputNames,
+                    hiddenIframeCount,
+                    visibleText,
+                    currentUrl: window.location.href,
+                  };
+                });
 
-          if (domAnalysis.hasPassword || domAnalysis.hasOtp) {
-            domPhishingDetected = true;
-          }
-          if (domAnalysis.hasTurnstile) {
-            antiAnalysisShields.push('Cloudflare Turnstile');
-          }
+                if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
 
-          domSnapshot = {
-            url: targetUrl,
-            finalUrl: domAnalysis.currentUrl || redirectTracker.getFinalUrl(),
-            title: domAnalysis.title || '',
-            headings: domAnalysis.headings || [],
-            visibleText: domAnalysis.visibleText || '',
-            ctaTexts: domAnalysis.ctaTexts || [],
-            formActions: domAnalysis.formActions || [],
-            inputTypes: domAnalysis.inputTypes || [],
-            inputNames: domAnalysis.inputNames || [],
-            hiddenIframeCount: domAnalysis.hiddenIframeCount || 0,
-            redirectDepth: redirectTracker.getSummary().depth,
-          };
-        } catch {
-          // Ignore DOM query failures if page navigated away
-        }
+                if (domAnalysis.hasPassword || domAnalysis.hasOtp) {
+                  domPhishingDetected = true;
+                }
+                if (domAnalysis.hasTurnstile) {
+                  antiAnalysisShields.push('Cloudflare Turnstile');
+                }
 
-        if (domSnapshot) {
-          try {
-            aiPageIntent = await PageIntentClassifier.getInstance().classify(domSnapshot);
-          } catch (mlErr) {
-            logger.debug('Stage 2 PageIntentClassifier skipped:', mlErr);
-          }
-        }
-
-        // Scrape DOM passwords (e.g. for encrypted ZIPs)
-        domPasswords = await activeExplorer.scrapeDomPasswords(page);
-
-        // Phase 2: Virtual Time Warp
-        if (timeWarpEnabled) {
-          try {
-            logger.detonate(this.jobId, `Executing Phase 2 Virtual Time Warp (+${CONFIG.phase2WarpMs}ms)...`);
-            const warpResult = await page.evaluate(async (warpMs) => {
-              if (typeof (window as unknown as { __chille_warp_time?: (ms: number) => Promise<{ timers_drained: number }> }).__chille_warp_time === 'function') {
-                return await (window as unknown as { __chille_warp_time: (ms: number) => Promise<{ timers_drained: number }> }).__chille_warp_time(warpMs);
+                domSnapshot = {
+                  url: targetUrl,
+                  finalUrl: domAnalysis.currentUrl || redirectTracker.getFinalUrl(),
+                  title: domAnalysis.title || '',
+                  headings: domAnalysis.headings || [],
+                  visibleText: domAnalysis.visibleText || '',
+                  ctaTexts: domAnalysis.ctaTexts || [],
+                  formActions: domAnalysis.formActions || [],
+                  inputTypes: domAnalysis.inputTypes || [],
+                  inputNames: domAnalysis.inputNames || [],
+                  hiddenIframeCount: domAnalysis.hiddenIframeCount || 0,
+                  redirectDepth: redirectTracker.getSummary().depth,
+                };
+              } catch {
+                // Ignore DOM query failures if page navigated away
               }
-              return { timers_drained: 0 };
-            }, CONFIG.phase2WarpMs);
 
-            timersDrained = warpResult?.timers_drained || 0;
-            logger.detonate(this.jobId, `Virtual Time Warp completed. Timers drained: ${timersDrained}`);
-          } catch (warpErr) {
-            logger.debug('Virtual time warp evaluation failed or was unneeded:', warpErr);
+              if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
+
+              if (domSnapshot) {
+                try {
+                  aiPageIntent = await PageIntentClassifier.getInstance().classify(domSnapshot);
+                } catch (mlErr) {
+                  logger.debug('Stage 2 PageIntentClassifier skipped:', mlErr);
+                }
+              }
+
+              if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
+
+              // Scrape DOM passwords (e.g. for encrypted ZIPs)
+              domPasswords = await activeExplorer.scrapeDomPasswords(page!);
+
+              if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
+
+              // Phase 2: Virtual Time Warp
+              if (timeWarpEnabled) {
+                try {
+                  logger.detonate(this.jobId, `Executing Phase 2 Virtual Time Warp (+${CONFIG.phase2WarpMs}ms)...`);
+                  const warpResult = await page!.evaluate(async (warpMs) => {
+                    if (typeof (window as unknown as { __chille_warp_time?: (ms: number) => Promise<{ timers_drained: number }> }).__chille_warp_time === 'function') {
+                      return await (window as unknown as { __chille_warp_time: (ms: number) => Promise<{ timers_drained: number }> }).__chille_warp_time(warpMs);
+                    }
+                    return { timers_drained: 0 };
+                  }, CONFIG.phase2WarpMs);
+
+                  timersDrained = warpResult?.timers_drained || 0;
+                  logger.detonate(this.jobId, `Virtual Time Warp completed. Timers drained: ${timersDrained}`);
+                } catch (warpErr) {
+                  logger.debug('Virtual time warp evaluation failed or was unneeded:', warpErr);
+                }
+              }
+
+              if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
+
+              // Active DOM Exploration
+              if (!request.options?.disable_active_exploration && !isSensitiveAuth) {
+                unhiddenIframes = await activeExplorer.unhideObscuredIframes(page!);
+                if (explorationCancelled || crashTriage.hasNodeACrashed()) return;
+                scannedCtas = await activeExplorer.scanCtaCandidates(page!);
+                if (scannedCtas.length > 0 && !explorationCancelled && !crashTriage.hasNodeACrashed()) {
+                  const topCandidate = scannedCtas[0];
+                  clickedCta = topCandidate;
+                  downloadInterceptor.setUserGestureDispatched(true);
+                  await activeExplorer.dispatchTrustedClick(cdp, topCandidate, page!.url());
+                  await new Promise(r => setTimeout(r, 800));
+                }
+              }
+            })(),
+            8000,
+            'dom_exploration'
+          );
+        } catch (exploreErr: unknown) {
+          explorationCancelled = true;
+          const errStr = String(exploreErr);
+          if (errStr.includes('crashed') || errStr.includes('Target closed') || errStr.includes('Session closed')) {
+            crashTriage.recordNodeACrash('crashed', 139);
+          } else {
+            logger.debug('DOM exploration finished with condition:', exploreErr);
           }
-        }
-
-        // Active DOM Exploration
-        if (!request.options?.disable_active_exploration && !isSensitiveAuth) {
-          // 1. Unhide 0-pixel iframes
-          unhiddenIframes = await activeExplorer.unhideObscuredIframes(page);
-
-          // 2. Scan and click high-salience CTA buttons
-          scannedCtas = await activeExplorer.scanCtaCandidates(page);
-          if (scannedCtas.length > 0) {
-            const topCandidate = scannedCtas[0];
-            clickedCta = topCandidate;
-            downloadInterceptor.setUserGestureDispatched(true);
-            await activeExplorer.dispatchTrustedClick(cdp, topCandidate, page.url());
-            // Short dwell time for triggered action
-            await new Promise(r => setTimeout(r, 800));
-          }
-        }
-
-        // Check if Node A crashed during active exploration/warp
-        if (crashTriage.hasNodeACrashed()) {
-          logger.warn(`[NODE-A CRASH] Node A crashed after interaction. Executing Node-B re-test...`);
-          await this.executeNodeBRetest(targetUrl, request, crashTriage);
         }
       }
 
-      // Settle and analyze intercepted downloads
-      await downloadInterceptor.waitForDownloads(2000);
+      // Settle downloads if Node A is still alive; otherwise retest on Node B regardless of which phase crashed
+      if (!crashTriage.hasNodeACrashed()) {
+        await downloadInterceptor.waitForDownloads(2000);
+      }
+      if (crashTriage.hasNodeACrashed()) {
+        logger.warn(`[NODE-A CRASH] Node A crashed during inspection. Executing Node-B re-test...`);
+        await this.executeNodeBRetest(targetUrl, request, crashTriage);
+      }
       const domTextForDecryption = domPasswords.length > 0 ? `Password: ${domPasswords.join(' ')}` : undefined;
       await downloadInterceptor.analyzeAllDownloads(domTextForDecryption);
 
@@ -398,11 +427,23 @@ export class Detonator {
 
       crashTriage.attach(nodeBCdp, nodeBPage, 'Node-B');
 
-      const nodeBTimeoutMs = Math.min(request.options?.timeout_ms || CONFIG.nodeBRetestTimeoutMs, 4000);
-      await this.navigateWithCrashGuard(nodeBPage, nodeBCdp, targetUrl, nodeBTimeoutMs);
+      const nodeBTimeoutMs = Math.max(CONFIG.nodeBRetestTimeoutMs, 6000);
+      await this.withCrashGuard(
+        nodeBPage,
+        nodeBCdp,
+        nodeBPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: nodeBTimeoutMs }),
+        nodeBTimeoutMs + 500,
+        'nodeB_navigation'
+      );
 
-      // Wait a short moment to observe stability
-      await new Promise(r => setTimeout(r, 2000));
+      // Observe up to nodeBTimeoutMs, waking immediately if Node-B renderer crashes
+      await this.withCrashGuard(
+        nodeBPage,
+        nodeBCdp,
+        new Promise<void>((resolve) => setTimeout(resolve, nodeBTimeoutMs)),
+        nodeBTimeoutMs + 500,
+        'nodeB_observation'
+      );
       crashTriage.recordNodeBRetestComplete();
     } catch (err: unknown) {
       const errStr = String(err);
@@ -425,35 +466,33 @@ export class Detonator {
     }
   }
 
-  private async navigateWithCrashGuard(
+  private async withCrashGuard<T>(
     page: Page,
     cdp: CDPSession,
-    targetUrl: string,
-    timeoutMs: number
-  ): Promise<void> {
+    operation: Promise<T>,
+    timeoutMs: number,
+    phaseLabel: string
+  ): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let onPageError: ((err: Error) => void) | null = null;
     let onTargetCrashed: (() => void) | null = null;
 
     const crashOrTimeoutPromise = new Promise<never>((_resolve, reject) => {
-      onPageError = (err: Error) => reject(new Error(`Page crashed during navigation: ${err.message}`));
-      onTargetCrashed = () => reject(new Error('Target crashed during navigation'));
+      onPageError = (err: Error) =>
+        reject(new Error(`Page crashed during ${phaseLabel}: ${err.message}`));
+      onTargetCrashed = () =>
+        reject(new Error(`Target crashed during ${phaseLabel}`));
       page.once('error', onPageError);
       cdp.once('Target.targetCrashed', onTargetCrashed);
       timer = setTimeout(() => {
-        reject(new Error(`Navigation hard timeout after ${timeoutMs}ms`));
-      }, timeoutMs + 500);
+        reject(new Error(`Hard timeout after ${timeoutMs}ms during ${phaseLabel}`));
+      }, timeoutMs);
     });
 
-    const gotoPromise = page.goto(targetUrl, {
-      waitUntil: 'domcontentloaded',
-      timeout: timeoutMs,
-    });
-    // Suppress unhandled rejection if crash/timeout settles the race first
-    gotoPromise.catch(() => {});
+    operation.catch(() => {});
 
     try {
-      await Promise.race([gotoPromise, crashOrTimeoutPromise]);
+      return await Promise.race([operation, crashOrTimeoutPromise]);
     } finally {
       if (timer) clearTimeout(timer);
       if (onPageError) page.off('error', onPageError);

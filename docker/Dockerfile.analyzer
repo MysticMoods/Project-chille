@@ -3,6 +3,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y --no-install-recommends zip && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir cryptography
+
 COPY __init__.py analyze.py models.py ./
 COPY parsers/ ./parsers/
 COPY scoring/ ./scoring/

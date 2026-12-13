@@ -1,8 +1,9 @@
-# Local environments and generated files
+# Local environments, secrets, and generated files
 .cache/
 **/.venv/
 **/node_modules/
 **/__pycache__/
+*.py[cod]
 **/.pytest_cache/
 **/.mypy_cache/
 **/.ruff_cache/
@@ -10,20 +11,27 @@
 **/build/
 **/dist/
 
-# Machine-local configuration and logs
+# Machine-local configuration, keys, and logs
 android/local.properties
-logs/*.log
+logs/
+.run/
+*.log
+*.pid
 *.key
 *.keystore
 *.jks
 *.idsig
-**/.env
+.env
+.env.*
+!.env.example
 
 # Downloaded and generated training datasets
 CSV dataset/
 services/url-classifier/data/
 services/page-classifier/data/
+services/*/data/
 
 # Training checkpoints; runtime ONNX models remain versioned
 services/url-classifier/artifacts/*.pt
 services/page-classifier/artifacts/*.pt
+services/page-classifier/artifacts/*_fp32.onnx

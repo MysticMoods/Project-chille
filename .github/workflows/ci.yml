@@ -52,12 +52,17 @@ jobs:
           npm --prefix services/dispatcher ci
           npm --prefix services/sandbox-worker ci
 
-      - name: Run Unified 9-Suite Test Gauntlet (125 Tests)
+      - name: Run Unified 9-Suite Test Gauntlet
         env:
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium-browser
         run: |
           chmod +x test_all.sh
           ./test_all.sh
+
+      - name: Validate Docker Compose & Build Dispatcher/Analyzer Images
+        run: |
+          docker compose config --quiet
+          docker compose build threat-analyzer dispatcher
 
       - name: Build Hardened Release Android APK
         run: |
